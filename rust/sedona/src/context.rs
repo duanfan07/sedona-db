@@ -74,13 +74,22 @@ use sedona_pointcloud::{
 /// default geometry-specific functions and datasources (which may vary depending
 /// on the feature flags used to build the sedona crate). This provides a common
 /// interface for configuring the behaviour of
+/**
+ *  核心入口结构体
+ */
 pub struct SedonaContext {
+    /**
+     *  DataFusion 用于查询执行的会话上下文
+     */
     pub ctx: SessionContext,
+    /**
+     *  注册表 跟踪所有注册标量和聚合空间函数
+     */
     pub functions: FunctionSet,
 }
 
 impl SedonaContext {
-    /// Creates a new context with default options
+    /// 创建带有默认函数注册的最小上下文
     pub fn new() -> Self {
         // This will panic only if the default build settings are
         // incorrect which we test!
@@ -91,6 +100,20 @@ impl SedonaContext {
     ///
     /// Initializes a context from the current environment and registers access
     /// to the local file system.
+    /**
+     *  创建一个完全配置的交互式上下文
+     *  核心入口初始化方法
+     * 
+     * 1.带内存池配置的构建RuntimeEnv
+     * 2.从环境变量创建，启用SessionConfig.information_schema
+     * 3.将PROJ注册为默认CRS提供者
+     * 4.计算溢出批处理大小阈值（每个分区内存限制的5%，最小10MB）
+     * 5.注册GeoParquet 和 LAS/LAZ 格式工厂
+     * 6.启用基于URL的表查询（SELECT * FROM 'file.parquet')
+     * 7.用于自动对象存储注册的安装DynamicObjectStoreCatalog
+     * 8.注册空间连接规划器扩展（如果启用此功能）spatial-join
+     *
+     */
     pub async fn new_local_interactive() -> Result<Self> {
         let rt_builder = RuntimeEnvBuilder::new();
         let runtime_env = rt_builder.build_arc()?;
@@ -173,6 +196,15 @@ impl SedonaContext {
     }
 
     /// Creates a new context from a previously configured DataFusion context
+    /// 封装现有的DataFusion：SessionContext
+    /**
+     * 1.注册表函数：sd_random_geometry
+     * 2.注册默认功能集来自sedona_functions::register::default_function_set()
+     * 3.注册feature控制的函数库（sedona_geos/sedona_geo/sedona_tg/sedona_s2geography）
+     * 4.始终注册内核sedona_proj
+     * 5.注册raster函数
+     *      
+     */
     pub fn new_from_context(ctx: SessionContext) -> Result<Self> {
         let mut out = Self {
             ctx,
@@ -276,6 +308,15 @@ impl SedonaContext {
 
     /// Creates a [`DataFrame`] from SQL query text that may contain one or more
     /// statements
+    /**
+     * 多条sql获取多个DataFrame
+     * 1.检索 SQL 方言
+     * 2.创建异步且线程安全解析sql的Wrapper
+     * 3.解析SQL
+     * 4.对于每个语句，调用生成逻辑计划
+     * 5.执行每个计划
+     * 6.返回DataFrame列表
+     */
     pub async fn multi_sql(&self, sql: &str) -> Result<Vec<DataFrame>> {
         let task_ctx = self.ctx.task_ctx();
         let dialect = &task_ctx.session_config().options().sql_parser.dialect;
@@ -305,6 +346,14 @@ impl SedonaContext {
     /// Creates a [`DataFrame`] for reading a Parquet file with Geo type support
     ///
     /// This is the geo-enabled version of [SessionContext::read_parquet].
+    /**
+     * 读取支持 GeoParquet 元数据的 Parquet 文件
+     * 1.将路径转换为URL
+     * 2.提取配置
+     * 3.根据配置注册object store
+     * 4.使用GeoParquetReadOptions创建GeoParquetListingTableProvider
+     * 5.使用GeoParquetListingTableProvider创建DataFrame并返回
+     */
     pub async fn read_parquet<P: DataFilePaths>(
         &self,
         table_paths: P,
@@ -337,6 +386,13 @@ impl SedonaContext {
     }
 
     /// Creates a [`DataFrame`] for reading a [ExternalFormatSpec]
+    /**
+     * 通过自定义格式规范读取外部格式：
+     * 1.根据配置注册object store (根据前缀判断。例如：aws，oss)
+     * 2.如果提供了选项，调用创建配置规范spec.with_options()
+     * 3.创建列表表external_listing_table()
+     * 4.返回方式如下DataFramectx.read_table()
+     */
     pub async fn read_external_format<P: DataFilePaths>(
         &self,
         spec: Arc<dyn ExternalFormatSpec>,
@@ -557,11 +613,18 @@ impl Default for SedonaWriteOptions {
 // function in certain contexts will fail to compile. Here we use a wrapper
 // to ensure that that the Dialect can be specified and parsed in any async
 // function.
+/**
+ * 线程安全的Dialect包装器 因为datadfusion的trait Dialect是禁止在异步环境下使用的
+ * Mutex 解决了并发安全问题，并用 unsafe impl Send 强制覆盖了编译器的类型检查
+ */
 #[derive(Debug)]
 struct ThreadSafeDialect {
     inner: Mutex<Box<dyn Dialect>>,
 }
-
+/**
+ * 这个我向编译器保证，ThreadSafeDialect 是可以在不同线程之间移动的，
+ * 哪怕内部包含的 Box<dyn Dialect> 本身不支持 Send，我也负责兜底
+ */
 unsafe impl Send for ThreadSafeDialect {}
 
 impl ThreadSafeDialect {
