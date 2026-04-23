@@ -40,6 +40,9 @@ use arrow_schema::{DataType, Field};
 /// This wrapping/unwrapping can disappear when there is a built-in logical type
 /// and/or DataFusion is better at propagating metadata through various pieces of
 /// infrastructure.
+/**
+ * 该结构体处理Arrow扩展类型的机制，连接Sedona的空间类型与Arrow的元数据系统
+ */
 #[derive(Debug, PartialEq)]
 pub struct ExtensionType {
     pub extension_name: String,

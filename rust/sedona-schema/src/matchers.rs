@@ -24,6 +24,9 @@ use sedona_common::sedona_internal_err;
 use crate::datatypes::{Edges, SedonaType, RASTER, WKB_GEOGRAPHY, WKB_GEOMETRY};
 
 /// Helper to match arguments and compute return types
+/** 
+ * 类型匹配器
+*/
 #[derive(Debug)]
 pub struct ArgMatcher {
     matchers: Vec<Arc<dyn TypeMatcher + Send + Sync>>,

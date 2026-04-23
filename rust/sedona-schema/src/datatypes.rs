@@ -26,12 +26,15 @@ use crate::extension_type::ExtensionType;
 use crate::raster::RasterSchema;
 
 /// Data types supported by Sedona that resolve to a concrete Arrow DataType
+/**
+ *  定义sodona 特有的数据类型
+ */
 #[derive(Debug, PartialEq, Clone)]
 pub enum SedonaType {
-    Arrow(DataType),
-    Wkb(Edges, Crs),
-    WkbView(Edges, Crs),
-    Raster,
+    Arrow(DataType), //常规非空间数据类型 包括CRS结构体
+    Wkb(Edges, Crs), //wkb格式 Geometry/geography
+    WkbView(Edges, Crs), //  Arrow's BinaryView(大的geometry )
+    Raster, // raster
 }
 
 impl From<DataType> for SedonaType {
@@ -49,8 +52,8 @@ impl From<DataType> for SedonaType {
 /// planar case would be resolved to a geometry instead of a geography).
 #[derive(Debug, PartialEq, Clone, Copy)]
 pub enum Edges {
-    Planar,
-    Spherical,
+    Planar, //平面
+    Spherical, //球面
 }
 
 /// Sentinel for [`SedonaType::Wkb`] with planar edges
