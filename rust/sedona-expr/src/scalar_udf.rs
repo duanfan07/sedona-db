@@ -67,10 +67,10 @@ impl<T: SedonaScalarKernel + 'static> IntoScalarKernelRefs for Vec<Arc<T>> {
 /// user-defined types.
 #[derive(Debug, Clone)]
 pub struct SedonaScalarUDF {
-    name: String,
-    signature: Signature,
-    kernels: Vec<ScalarKernelRef>,
-    aliases: Vec<String>,
+    name: String,                  //函数名称
+    signature: Signature,          // datafusion函数签名
+    kernels: Vec<ScalarKernelRef>, //一个或多个内核实现
+    aliases: Vec<String>,          //函数别名
 }
 
 impl PartialEq for SedonaScalarUDF {
@@ -93,6 +93,9 @@ impl std::hash::Hash for SedonaScalarUDF {
 /// the first whose return_type returns `Some()`. Whereas a SeondaScalarUdf represents
 /// a logical operation (e.g., ST_Intersects()), a kernel wraps the logic around a specific
 /// implementation.
+/**
+ * 每个内核都要实现该trait
+ */
 pub trait SedonaScalarKernel: Debug + Send + Sync {
     /// Calculate a return type given input types
     ///
@@ -104,6 +107,9 @@ pub trait SedonaScalarKernel: Debug + Send + Sync {
     ///
     /// The [`ArgMatcher`] contains a set of helper functions to help implement this
     /// function.
+    /**
+     * 匹配参数类型，如果兼容则返回输出类型
+     */
     fn return_type(&self, args: &[SedonaType]) -> Result<Option<SedonaType>>;
 
     /// Calculate a return type given input type and scalar arguments
@@ -111,6 +117,9 @@ pub trait SedonaScalarKernel: Debug + Send + Sync {
     /// Most functions should implement [SedonaScalarKernel::return_type]; however, some functions
     /// (e.g., ST_SetSRID) calculate a return type based on the value of the argument if it is
     /// a constant. If this is implemented, [SedonaScalarKernel::return_type] will not be called.
+    /**
+     * 使用标量值进行高级匹配（例如，ST_SetSRID）
+     */
     fn return_type_from_args_and_scalars(
         &self,
         args: &[SedonaType],
@@ -124,12 +133,18 @@ pub trait SedonaScalarKernel: Debug + Send + Sync {
     /// Computes an output chunk based on the physical types of the input and the
     /// computed output type. The ColumnarValues passed are the "unwrapped" representation
     /// of any extension type (e.g., for Wkb the provided ColumnarValue will be Binary).
+    /**
+     * 在批处理中执行该函数
+     */
     fn invoke_batch(
         &self,
         arg_types: &[SedonaType],
         args: &[ColumnarValue],
     ) -> Result<ColumnarValue>;
 
+    /**
+     * 扩展执行及配置选项
+     */
     fn invoke_batch_from_args(
         &self,
         arg_types: &[SedonaType],

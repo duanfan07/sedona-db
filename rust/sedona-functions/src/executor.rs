@@ -73,6 +73,9 @@ pub struct GenericExecutor<'a, 'b, Factory0, Factory1> {
 }
 
 /// Alias for an executor that iterates over geometries as [Wkb]
+/**
+ * 用于迭代Wkb几何数组的执行器
+ */
 pub type WkbExecutor<'a, 'b> = GenericExecutor<'a, 'b, WkbGeometryFactory, WkbGeometryFactory>;
 
 impl<'a, 'b, Factory0: GeometryFactory, Factory1: GeometryFactory>

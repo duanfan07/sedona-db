@@ -16,6 +16,9 @@
 // under the License.
 use sedona_expr::function_set::FunctionSet;
 
+/**
+ * 注册所有函数的方法
+ */
 /// Export the set of functions defined in this crate
 pub fn default_function_set() -> FunctionSet {
     let mut function_set = FunctionSet::new();
